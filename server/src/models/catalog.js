@@ -1,9 +1,10 @@
 const mongoose = require('mongoose');
 const { Schema } = mongoose;
+const { tenantModel } = require('../lib/tenant');
 const ref = (name) => ({ type: Schema.Types.ObjectId, ref: name });
 
-const Category = mongoose.model('Category', new Schema({
-  name: { type: String, required: true, unique: true, trim: true },
+const Category = tenantModel('Category', new Schema({
+  name: { type: String, required: true, companyUnique: true, trim: true },
   icon: String,       // emoji or short text
   image: String,      // image URL
   description: String,
@@ -11,7 +12,7 @@ const Category = mongoose.model('Category', new Schema({
   isActive: { type: Boolean, default: true },
 }, { timestamps: true }));
 
-const SubCategory = mongoose.model('SubCategory', new Schema({
+const SubCategory = tenantModel('SubCategory', new Schema({
   category: { ...ref('Category'), required: true },
   name: { type: String, required: true, trim: true },
   icon: String,
@@ -20,7 +21,7 @@ const SubCategory = mongoose.model('SubCategory', new Schema({
   isActive: { type: Boolean, default: true },
 }, { timestamps: true }));
 
-const Service = mongoose.model('Service', new Schema({
+const Service = tenantModel('Service', new Schema({
   category: { ...ref('Category'), required: true },
   subCategory: ref('SubCategory'),
   name: { type: String, required: true, trim: true },
@@ -32,8 +33,8 @@ const Service = mongoose.model('Service', new Schema({
   isActive: { type: Boolean, default: true },
 }, { timestamps: true }));
 
-const ServiceArea = mongoose.model('ServiceArea', new Schema({
-  city: { type: String, required: true, unique: true, trim: true },
+const ServiceArea = tenantModel('ServiceArea', new Schema({
+  city: { type: String, required: true, companyUnique: true, trim: true },
   state: { type: String, default: 'Tamil Nadu' },
   zones: [{ name: { type: String, required: true }, pincodes: [String] }],
   isActive: { type: Boolean, default: true },

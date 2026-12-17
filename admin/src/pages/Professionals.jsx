@@ -3,9 +3,11 @@ import api, { errMsg } from '../api';
 import { useAuth } from '../auth/AuthContext';
 import ResourcePage from '../components/ResourcePage';
 import { Modal, Badge, StatusBadge, Stars, fmtDate, money } from '../components/ui';
+import { promptBox, confirmBox } from '../components/Dialog';
+import { FileUpload, FileLink } from '../components/FileUpload';
 
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-const DOC_TYPES = [['id_proof', 'ID proof'], ['address_proof', 'Address proof'], ['skill_certificate', 'Skill certificate'], ['photo', 'Photo'], ['other', 'Other']];
+const DOC_TYPES = [['aadhaar', 'Aadhaar card'], ['pan', 'PAN card'], ['voter_id', 'Voter ID'], ['driving_licence', 'Driving licence'], ['passport', 'Passport'], ['id_proof', 'Other ID proof'], ['address_proof', 'Address proof'], ['skill_certificate', 'Skill certificate'], ['photo', 'Photo'], ['other', 'Other']];
 const docLabel = (t) => DOC_TYPES.find((d) => d[0] === t)?.[1] || t;
 
 const fields = [
@@ -21,26 +23,29 @@ const fields = [
   { name: 'workingDays', label: 'Working days', type: 'checks', options: DAYS },
   { name: 'workingFrom', label: 'Works from', type: 'time' },
   { name: 'workingTo', label: 'Works until', type: 'time' },
+  { name: 'documents', label: 'Documents', type: 'repeater', addLabel: 'Add document', newItem: { docType: 'aadhaar', number: '', fileUrl: '' },
+    hint: 'Aadhaar, PAN, voter ID, licence and so on. JPG, PNG or PDF up to 5 MB each. Changed documents need approval again.',
+    fields: [{ name: 'docType', type: 'select', options: DOC_TYPES }, { name: 'number', label: 'Document number' }, { name: 'fileUrl', type: 'file', purpose: 'document', titleFor: (x) => docLabel(x.docType) }, { name: 'status', type: 'status' }] },
 ];
 
 function ProfessionalDetail({ id, onClose, reload }) {
   const { can } = useAuth();
   const [d, setD] = useState(null);
   const [err, setErr] = useState('');
-  const [doc, setDoc] = useState({ docType: 'id_proof', number: '', fileUrl: '' });
+  const [doc, setDoc] = useState({ docType: 'aadhaar', number: '', fileUrl: '' });
   const canEdit = can('professionals', 'edit');
   const load = () => api.get(`/professionals/${id}/profile`).then((r) => setD(r.data));
   useEffect(() => { load(); }, [id]);
 
   const run = async (fn) => { setErr(''); try { await fn(); await load(); reload(); } catch (e) { setErr(errMsg(e)); } };
-  const setStatus = (status) => {
+  const setStatus = async (status) => {
     let reason;
-    if (['rejected', 'suspended'].includes(status)) { reason = prompt(`Reason for marking as ${status}?`); if (!reason) return; }
+    if (['rejected', 'suspended'].includes(status)) { reason = await promptBox(`Why is this professional being marked as ${status}?`, { title: `Mark as ${status}`, multiline: true, okText: 'Confirm', danger: true }); if (!reason) return; }
     run(() => api.patch(`/professionals/${id}/status`, { status, reason }));
   };
-  const review = (docId, status) => {
+  const review = async (docId, status) => {
     let rejectReason;
-    if (status === 'rejected') { rejectReason = prompt('Reason for rejecting this document?'); if (!rejectReason) return; }
+    if (status === 'rejected') { rejectReason = await promptBox('Why is this document being rejected?', { title: 'Reject document', multiline: true, okText: 'Reject', danger: true }); if (!rejectReason) return; }
     run(() => api.patch(`/professionals/${id}/documents/${docId}`, { status, rejectReason }));
   };
 
@@ -78,12 +83,12 @@ function ProfessionalDetail({ id, onClose, reload }) {
       {p.documents.map((x) => (
         <div key={x._id} className="note">
           <div className="row-flex" style={{ justifyContent: 'space-between' }}>
-            <span><b>{docLabel(x.docType)}</b> <span className="muted">{x.number}</span> {x.fileUrl && <a className="link" href={x.fileUrl} target="_blank" rel="noreferrer">file</a>}</span>
+            <span><b>{docLabel(x.docType)}</b> <span className="muted">{x.number}</span> {x.fileUrl ? <FileLink url={x.fileUrl} title={docLabel(x.docType)} /> : <small className="muted">No file uploaded{canEdit ? ' (add it from Edit)' : ''}</small>}</span>
             <span className="row-flex"><StatusBadge status={x.status} />
               {canEdit && <>
                 {x.status !== 'approved' && <button className="btn sm" onClick={() => review(x._id, 'approved')}>Approve</button>}
                 {x.status !== 'rejected' && <button className="btn danger sm" onClick={() => review(x._id, 'rejected')}>Reject</button>}
-                <button className="btn ghost sm" onClick={() => confirm('Remove this document?') && run(() => api.delete(`/professionals/${id}/documents/${x._id}`))}>✕</button>
+                <button className="btn ghost sm" onClick={async () => (await confirmBox('Remove this document?', { title: 'Remove document', okText: 'Remove', danger: true })) && run(() => api.delete(`/professionals/${id}/documents/${x._id}`))}>✕</button>
               </>}
             </span>
           </div>
@@ -95,8 +100,8 @@ function ProfessionalDetail({ id, onClose, reload }) {
         <div className="row-flex" style={{ marginTop: 6 }}>
           <select className="input" style={{ maxWidth: 160 }} value={doc.docType} onChange={(e) => setDoc({ ...doc, docType: e.target.value })}>{DOC_TYPES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
           <input className="input" style={{ maxWidth: 160 }} placeholder="Number" value={doc.number} onChange={(e) => setDoc({ ...doc, number: e.target.value })} />
-          <input className="input" style={{ maxWidth: 200 }} placeholder="File URL" value={doc.fileUrl} onChange={(e) => setDoc({ ...doc, fileUrl: e.target.value })} />
-          <button className="btn ghost sm" onClick={() => run(async () => { await api.post(`/professionals/${id}/documents`, doc); setDoc({ docType: 'id_proof', number: '', fileUrl: '' }); })}>+ Add document</button>
+          <FileUpload key={p.documents.length} value={doc.fileUrl} purpose="document" onChange={(fileUrl) => setDoc((d) => ({ ...d, fileUrl }))} />
+          <button className="btn ghost sm" onClick={() => run(async () => { await api.post(`/professionals/${id}/documents`, doc); setDoc({ docType: 'aadhaar', number: '', fileUrl: '' }); })}>+ Add document</button>
         </div>
       )}
 
@@ -124,7 +129,7 @@ export default function Professionals() {
   return (
     <ResourcePage
       module="professionals" endpoint="/professionals" label="Professional" searchPlaceholder="Search name, phone, email…"
-      fields={fields} defaults={{ isAvailable: true, workingDays: DAYS.slice(0, 6), workingFrom: '09:00', workingTo: '18:00', experienceYears: 0 }}
+      fields={fields} defaults={{ documents: [], isAvailable: true, workingDays: DAYS.slice(0, 6), workingFrom: '09:00', workingTo: '18:00', experienceYears: 0 }}
       detail={ProfessionalDetail}
       filters={[
         { name: 'status', label: 'All status', options: [['pending', 'Pending verification'], ['active', 'Active'], ['suspended', 'Suspended'], ['rejected', 'Rejected']] },

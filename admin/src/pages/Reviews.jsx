@@ -3,6 +3,7 @@ import api, { errMsg } from '../api';
 import { useAuth } from '../auth/AuthContext';
 import ResourcePage from '../components/ResourcePage';
 import { StatusBadge, Stars, fmtDate } from '../components/ui';
+import { promptBox, alertBox } from '../components/Dialog';
 
 const fields = [
   { name: 'customer', label: 'Customer', type: 'lookup', lookup: 'customers', required: true },
@@ -19,12 +20,12 @@ export default function Reviews() {
   const toggle = async (r, reload) => {
     try {
       if (r.status === 'visible') {
-        const reason = prompt('Why is this review being hidden? (e.g. abusive language)');
+        const reason = await promptBox('Why is this review being hidden? (e.g. abusive language)', { title: 'Hide review', multiline: true, okText: 'Hide review', danger: true });
         if (!reason) return;
         await api.put(`/reviews/${r._id}`, { status: 'hidden', hideReason: reason });
       } else await api.put(`/reviews/${r._id}`, { status: 'visible' });
       reload();
-    } catch (e) { alert(errMsg(e)); }
+    } catch (e) { alertBox(errMsg(e), { title: 'Could not update' }); }
   };
   return (
     <ResourcePage

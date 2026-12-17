@@ -7,6 +7,29 @@
 
 ---
 
+## Multiple companies (read this first)
+
+One database serves many companies, and no company may see another's data.
+
+- `companies`: name (unique), email, phone, address, logoUrl, primaryColor, accentColor, isActive.
+- **Every collection below has a `company` field** (ObjectId → companies), except `companies` and `counters`.
+- `admins.company` is set for everyone except the single `super_admin`, who can see all companies.
+- Roles: `super_admin` (only one), `company_admin`, `operations`, `finance`, `support`.
+- "Unique" values (customer phone, professional phone, category name, city, page key, settings key, booking/enquiry/payment/ticket codes) are unique **within a company**, not across the database.
+- `counters._id` is `"<companyId>:BK"` (also EN, PAY, TK), so each company has its own numbering.
+- A reference (customer, service, professional...) must point to a record of the same company.
+
+**Mobile app / new API code:** always filter by the company of the signed-in user, taken from the server side, never from the request. In this project use `runAs(companyId, ...)` from `server/src/lib/tenant.js`; models refuse to run without a company context.
+
+**Upgrading an existing database:** back it up (`node src/export-json.js`), then run `npm run migrate` once.
+
+## Uploaded files
+
+- Collection `uploads`: company, name, mime, size, data (binary), purpose (document | attachment | image | logo), visibility (public | private), uploadedBy.
+- Upload: `POST /api/files?purpose=document` with the raw file as the body, headers `Content-Type` and `X-File-Name`. JPG, PNG, WebP or PDF, maximum 5 MB. The answer is `{ url }`, which is what gets stored in fields such as `professionals.documents.fileUrl`, `bookings.media` or `banners.imageUrl`.
+- Read: `GET /api/files/:id`. Images and logos are public; documents and attachments need a login token from the same company.
+- Professional `docType`: aadhaar, pan, voter_id, driving_licence, passport, id_proof, address_proof, skill_certificate, photo, other.
+
 ## 1. Overview
 
 ```mermaid
@@ -230,3 +253,20 @@ These are not in the schema today, because there is no mobile app yet. Agree the
 ## 8. Sample data
 
 Run these in `server/` to create a full sample dataset: `node src/seed.js`, `node src/seed-customers.js`, `node src/seed-all.js`. Seed files in `server/src/` show the exact shape of every document.
+
+## Roles, permissions and company modules
+
+Nothing about who can do what is fixed in code. It is stored per company:
+
+**`companies.modules`** (array of module keys, e.g. `bookings`, `payments`): the features a company may use, set by the super admin. If the field is missing the company has every module. `dashboard` and `admins` (users and roles) are always on.
+
+**`roles`** (one document per role per company):
+
+| Field | Meaning |
+|---|---|
+| `company` | Owner company (every role belongs to exactly one) |
+| `key` | Short id, unique within the company, e.g. `front_desk`. This is what `admins.role` holds |
+| `name`, `description` | Shown in the panel |
+| `permissions` | `{ "<module>": ["view","create","edit","delete"] }` |
+
+`admins.role` is `super_admin` (one, platform wide), `company_admin` (built in: everything the company's modules allow) or the `key` of a role in the same company. A user's effective access = their role's permissions limited to the company's enabled modules, worked out on every request, so changes apply at once. A new company gets starting roles (Operations, Finance, Support) that it can edit or delete. Only a company admin can manage roles, and nobody can give a role with more access than they have themselves.

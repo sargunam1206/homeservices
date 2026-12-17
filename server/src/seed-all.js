@@ -1,4 +1,5 @@
-// Seeds sample data for every module. Safe to re-run: skips if categories already exist.
+// Seeds sample data for every module of one company. Safe to re-run: skips if that company has categories.
+// Usage: node src/seed-all.js ["Company Name"]   (default CoreCraft)
 require('dotenv').config();
 const mongoose = require('mongoose');
 const Customer = require('./models/Customer');
@@ -8,13 +9,14 @@ const { Category, SubCategory, Service, ServiceArea } = require('./models/catalo
 const { Price, Booking, Enquiry, Payment, Payout, Complaint, Review, Template, Broadcast, Banner, Faq, ContentPage } = require('./models/ops');
 const { nextCode } = require('./models/Counter');
 const { saveSettings } = require('./lib/settings');
+const { runAs, current } = require('./lib/tenant');
+const setupCompany = require('./lib/setupCompany');
 
 const pick = (a, i) => a[i % a.length];
 const daysAgo = (n, h = 10) => { const d = new Date(); d.setDate(d.getDate() - n); d.setHours(h, 0, 0, 0); return d; };
 
-(async () => {
-  await mongoose.connect(process.env.MONGO_URI);
-  if (await Category.countDocuments()) { console.log('Already seeded. Drop the "corecraft" database to reseed.'); return mongoose.disconnect(); }
+const seed = async () => {
+  if (await Category.countDocuments()) return console.log('Already seeded for this company.');
 
   // Categories, sub-categories, services
   const catDefs = [
@@ -143,7 +145,7 @@ const daysAgo = (n, h = 10) => { const d = new Date(); d.setDate(d.getDate() - n
   // Complaints
   const cdefs = [['Technician arrived late', 'delay', 'medium', 'open'], ['Overcharged after the visit', 'payment', 'high', 'in_progress'], ['Rude behaviour at site', 'behaviour', 'high', 'open'],
     ['Camera stopped working in 2 days', 'service_quality', 'medium', 'resolved'], ['Refund not received', 'payment', 'high', 'in_progress'], ['Wrong service booked', 'other', 'low', 'closed']];
-  const admins = await Admin.find();
+  const admins = await Admin.find({ company: current().company });
   for (let i = 0; i < cdefs.length; i++) {
     const [subject, category, priority, status] = cdefs[i];
     const b = bookings[i * 3];
@@ -186,5 +188,11 @@ const daysAgo = (n, h = 10) => { const d = new Date(); d.setDate(d.getDate() - n
   await saveSettings('pricing', {}); await saveSettings('matching', {}); await saveSettings('app', {});
 
   console.log('Seeded: categories, services, areas, prices, professionals, bookings, payments, enquiries, complaints, reviews, content.');
+};
+
+(async () => {
+  await mongoose.connect(process.env.MONGO_URI);
+  const company = await setupCompany(process.argv[2]);
+  await runAs(company._id, seed);
   await mongoose.disconnect();
 })().catch((e) => { console.error(e); process.exit(1); });

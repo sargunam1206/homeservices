@@ -9,7 +9,7 @@ const iconCell = (r) => <>{r.image ? <Thumb src={r.image} /> : <span style={{ ma
 const catFields = [
   { name: 'name', label: 'Name', type: 'text', required: true },
   { name: 'icon', label: 'Icon (emoji)', type: 'text', placeholder: '📹' },
-  { name: 'image', label: 'Image URL', type: 'text', full: true },
+  { name: 'image', label: 'Image', type: 'file', purpose: 'image', full: true },
   { name: 'description', label: 'Description', type: 'textarea' },
   { name: 'order', label: 'Display order', type: 'number' },
   { name: 'isActive', label: 'Status', type: 'checkbox', checkLabel: 'Active (visible in app)' },
@@ -18,7 +18,7 @@ const subFields = [
   { name: 'category', label: 'Category', type: 'lookup', lookup: 'categories', required: true },
   { name: 'name', label: 'Name', type: 'text', required: true },
   { name: 'icon', label: 'Icon (emoji)', type: 'text' },
-  { name: 'image', label: 'Image URL', type: 'text' },
+  { name: 'image', label: 'Image', type: 'file', purpose: 'image' },
   { name: 'order', label: 'Display order', type: 'number' },
   { name: 'isActive', label: 'Status', type: 'checkbox', checkLabel: 'Active' },
 ];
@@ -30,7 +30,7 @@ const svcFields = [
   { name: 'isActive', label: 'Status', type: 'checkbox', checkLabel: 'Active' },
   { name: 'description', label: 'Description', type: 'textarea' },
   { name: 'icon', label: 'Icon (emoji)', type: 'text' },
-  { name: 'image', label: 'Image URL', type: 'text' },
+  { name: 'image', label: 'Image', type: 'file', purpose: 'image' },
 ];
 
 export default function Categories() {

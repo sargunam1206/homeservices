@@ -17,7 +17,7 @@ export default function Content() {
         <ResourcePage module="content" endpoint="/banners" label="Banner" searchPlaceholder="Search banners…" filters={[actFilter]} defaults={{ isActive: true, order: 0 }}
           fields={[
             { name: 'title', label: 'Title', type: 'text', required: true, full: true },
-            { name: 'imageUrl', label: 'Image URL', type: 'text', full: true },
+            { name: 'imageUrl', label: 'Banner image', type: 'file', purpose: 'image', full: true },
             { name: 'link', label: 'Link / screen', type: 'text' },
             { name: 'order', label: 'Display order', type: 'number' },
             { name: 'isActive', label: 'Status', type: 'checkbox', checkLabel: 'Show in app' },

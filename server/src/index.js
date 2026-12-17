@@ -6,6 +6,7 @@ const helmet = require('helmet');
 const morgan = require('morgan');
 const path = require('path');
 const fs = require('fs');
+const Company = require('./models/Company');
 
 const app = express();
 app.use(
@@ -15,7 +16,10 @@ app.use(
         ...helmet.contentSecurityPolicy.getDefaultDirectives(),
         'style-src': ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
         'font-src': ["'self'", 'https://fonts.gstatic.com', 'data:'],
-        'img-src': ["'self'", 'data:', 'https:'],
+        'img-src': ["'self'", 'data:', 'blob:', 'https:'],
+        // private documents are previewed from a blob: URL
+        'frame-src': ["'self'", 'blob:'],
+        'object-src': ["'self'", 'blob:'],
       },
     },
   })
@@ -41,12 +45,13 @@ if (fs.existsSync(dist)) {
 
 app.use((req, res) => res.status(404).json({ message: 'Route not found' }));
 app.use((err, req, res, next) => {
+  if (err.type === 'entity.too.large') return res.status(413).json({ message: 'File is too large (maximum 5 MB)' });
   if (err.name === 'ValidationError') {
     return res.status(400).json({ message: Object.values(err.errors).map((e) => e.message).join('. ') });
   }
   if (err.name === 'CastError') return res.status(400).json({ message: `Invalid value for ${err.path}` });
   if (err.code === 11000) {
-    const field = Object.keys(err.keyPattern || {})[0] || 'value';
+    const field = Object.keys(err.keyPattern || {}).filter((k) => k !== 'company').pop() || 'value';
     return res.status(409).json({ message: `That ${field} already exists` });
   }
   if (!err.status) console.error(err);
@@ -55,7 +60,14 @@ app.use((err, req, res, next) => {
 
 mongoose
   .connect(process.env.MONGO_URI)
-  .then(() => {
+  .then(async () => {
+    // data from before multi-company support has no company and would be invisible: stop with instructions
+    if (!(await Company.exists({})) && (await mongoose.connection.db.collection('admins').countDocuments())) {
+      console.error('This database is not set up for multiple companies yet. Run:  npm run migrate');
+      process.exit(1);
+    }
+    const { ensureRoles } = require('./lib/access');
+    await ensureRoles(); // every company gets its starting roles once
     // In production the port must come from .env (the one allocated for this app); 5000 is only a local default.
     if (process.env.NODE_ENV === 'production' && !process.env.PORT) {
       console.error('PORT is not set in .env. Set the port allocated for this app.');

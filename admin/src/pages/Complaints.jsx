@@ -4,6 +4,7 @@ import { useAuth } from '../auth/AuthContext';
 import ResourcePage from '../components/ResourcePage';
 import LookupSelect from '../components/LookupSelect';
 import { Modal, Badge, StatusBadge, fmtDate } from '../components/ui';
+import { confirmBox } from '../components/Dialog';
 
 const STATUS = [['open', 'Open'], ['in_progress', 'In progress'], ['resolved', 'Resolved'], ['closed', 'Closed']];
 const CATS = [['service_quality', 'Service quality'], ['payment', 'Payment'], ['behaviour', 'Behaviour'], ['delay', 'Delay'], ['other', 'Other']];
@@ -69,7 +70,7 @@ function ComplaintDetail({ id, onClose, reload }) {
         <div key={n._id} className={`note ${n.internal ? '' : 'public'}`}>
           <div className="row-flex" style={{ justifyContent: 'space-between' }}>
             <small><b>{n.byName}</b> · {fmtDate(n.at)} · {n.internal ? <Badge>Internal</Badge> : <Badge color="orange">Sent to customer</Badge>}</small>
-            {canEdit && <button className="btn ghost sm" onClick={() => confirm('Delete this note?') && run(() => api.delete(`/complaints/${id}/notes/${n._id}`))}>✕</button>}
+            {canEdit && <button className="btn ghost sm" onClick={async () => (await confirmBox('Delete this note?', { title: 'Delete note', okText: 'Delete', danger: true })) && run(() => api.delete(`/complaints/${id}/notes/${n._id}`))}>✕</button>}
           </div>
           <div>{n.text}</div>
         </div>

@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { tenantModel } = require('../lib/tenant');
 
 const addressSchema = new mongoose.Schema({
   label: { type: String, default: 'Home' }, // Home / Work / Other
@@ -12,7 +13,7 @@ const addressSchema = new mongoose.Schema({
 const customerSchema = new mongoose.Schema(
   {
     name: { type: String, required: true, trim: true },
-    phone: { type: String, required: true, unique: true, trim: true },
+    phone: { type: String, required: true, companyUnique: true, trim: true },
     email: { type: String, lowercase: true, trim: true },
     addresses: [addressSchema],
     status: { type: String, enum: ['active', 'blocked'], default: 'active' },
@@ -25,4 +26,4 @@ const customerSchema = new mongoose.Schema(
 
 customerSchema.index({ name: 'text', email: 'text' });
 
-module.exports = mongoose.model('Customer', customerSchema);
+module.exports = tenantModel('Customer', customerSchema);

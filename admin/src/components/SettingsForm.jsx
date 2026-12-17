@@ -9,7 +9,7 @@ export default function SettingsForm({ group, module, fields, title, note }) {
   const [msg, setMsg] = useState({ type: '', text: '' });
   const editable = can(module, 'edit');
 
-  useEffect(() => { api.get(`/settings/${group}`).then((r) => setV(r.data)); }, [group]);
+  useEffect(() => { api.get(`/settings/${group}`).then((r) => setV(r.data)).catch((e) => setMsg({ type: 'err', text: errMsg(e) })); }, [group]);
 
   const save = async (e) => {
     e.preventDefault(); setMsg({ type: '', text: '' });
@@ -19,7 +19,7 @@ export default function SettingsForm({ group, module, fields, title, note }) {
     } catch (err) { setMsg({ type: 'err', text: errMsg(err) }); }
   };
 
-  if (!v) return <div className="card">Loading…</div>;
+  if (!v) return <div className="card">{msg.text || 'Loading…'}</div>;
   return (
     <form className="card" onSubmit={save} style={{ maxWidth: 720 }}>
       {title && <h3 style={{ color: 'var(--navy)', marginBottom: 4 }}>{title}</h3>}

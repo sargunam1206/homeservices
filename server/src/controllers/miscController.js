@@ -6,7 +6,6 @@ const Professional = require('../models/Professional');
 const Customer = require('../models/Customer');
 const Admin = require('../models/Admin');
 const { GROUPS, getSettings, saveSettings } = require('../lib/settings');
-const { ROLE_PERMISSIONS } = require('../config/permissions');
 const { audit } = require('../middleware/auth');
 
 const bad = (message, status = 400) => Object.assign(new Error(message), { status });
@@ -82,7 +81,7 @@ const settings = {
   async put(req, res) {
     const g = GROUPS[req.params.group];
     if (!g) return res.status(404).json({ message: 'Unknown settings group' });
-    if (!(ROLE_PERMISSIONS[req.admin.role]?.[g.module] || []).includes('edit')) return res.status(403).json({ message: 'You do not have permission for this action' });
+    if (!(req.permissions?.[g.module] || []).includes('edit')) return res.status(403).json({ message: 'You do not have permission for this action' });
     const out = await saveSettings(req.params.group, req.body);
     await audit(req, 'UPDATE_SETTINGS', g.module, req.params.group, JSON.stringify(req.body).slice(0, 200));
     res.json(out);
@@ -102,7 +101,7 @@ async function lookup(req, res) {
     case 'subcategories': return out(await SubCategory.find(category ? { category } : {}).sort('name'), (r) => r.name);
     case 'services': return out(await Service.find({ ...(category && { category }), ...(rx && { name: rx }) }).sort('name').limit(L), (r) => r.name);
     case 'cities': return out((await ServiceArea.find({ isActive: true }).sort('city')).map((r) => ({ _id: r.city, city: r.city })), (r) => r.city);
-    case 'admins': return out(await Admin.find({ isActive: true }).sort('name'), (r) => r.name);
+    case 'admins': return out(await Admin.find({ isActive: true, ...(req.company && { company: req.company._id }) }).sort('name'), (r) => r.name);
     case 'bookings': return out(await Booking.find(rx ? { code: rx } : {}).sort('-createdAt').limit(100).populate('customer', 'name'), (r) => `${r.code} - ${r.customer?.name || ''}`);
     default: return res.status(404).json({ message: 'Unknown lookup' });
   }

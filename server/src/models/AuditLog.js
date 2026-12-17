@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { tenantModel } = require('../lib/tenant');
 
 const auditLogSchema = new mongoose.Schema(
   {
@@ -16,4 +17,4 @@ const auditLogSchema = new mongoose.Schema(
 
 auditLogSchema.index({ createdAt: -1 });
 
-module.exports = mongoose.model('AuditLog', auditLogSchema);
+module.exports = tenantModel('AuditLog', auditLogSchema, { optional: true });

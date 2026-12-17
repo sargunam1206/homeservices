@@ -2,17 +2,52 @@ const crud = require('../lib/crud');
 const Professional = require('../models/Professional');
 const { Booking, Payment, Payout, Review } = require('../models/ops');
 const { audit } = require('../middleware/auth');
+const { deleteFile } = require('./fileController');
 
 const base = crud({
   Model: Professional, module: 'professionals', label: 'Professional', search: ['name', 'phone', 'email'],
   filters: ['status', 'city', 'isAvailable'], populate: { path: 'skills', select: 'name' },
-  beforeSave: async (body) => {
-    // status, documents and rating are changed through their own actions
-    delete body.status; delete body.statusReason; delete body.documents; delete body.rating;
+  beforeSave: async (body, req, doc) => {
+    // status and rating are changed through their own actions
+    delete body.status; delete body.statusReason; delete body.rating;
+    // documents can be added, changed and removed here; approval stays on the profile
+    if (!doc) body.documents = [].concat(body.documents || []).filter((d) => d?.docType).map(fields);
+    else {
+      if (body.documents) req.unusedFiles = mergeDocuments(doc, body.documents);
+      delete body.documents;
+    }
   },
+  // only after a successful save, so a rejected edit never loses a file
+  afterSave: async (d, req) => { for (const url of req.unusedFiles || []) await deleteFile(url); },
+  afterDelete: async (d) => { for (const x of d.documents) await deleteFile(x.fileUrl); },
   canDelete: async (d) => ((await Booking.exists({ professional: d._id })) ? 'This professional has jobs on record. Suspend them instead' : null),
   extraQuery: async (req) => (req.query.docStatus ? { 'documents.status': req.query.docStatus } : {}),
 });
+
+const fields = ({ docType, number, fileUrl }) => ({ docType, number: number || '', fileUrl: fileUrl || '' });
+
+// Apply the edit form's document list: rows kept (by _id), added and removed.
+// Returns the files that are no longer referenced.
+function mergeDocuments(doc, list) {
+  const rows = [].concat(list || []).filter((d) => d?.docType);
+  const kept = new Set(rows.map((d) => String(d._id || '')));
+  const unused = [];
+  for (const d of [...doc.documents]) {
+    if (kept.has(String(d._id))) continue;
+    unused.push(d.fileUrl);
+    doc.documents.pull(d._id);
+  }
+  for (const row of rows) {
+    const d = row._id && doc.documents.id(row._id);
+    const next = fields(row);
+    if (!d) { doc.documents.push(next); continue; }
+    if (d.docType === next.docType && (d.number || '') === next.number && (d.fileUrl || '') === next.fileUrl) continue;
+    if (d.fileUrl !== next.fileUrl) unused.push(d.fileUrl);
+    // a changed document has to be reviewed again
+    d.set({ ...next, status: 'pending', rejectReason: undefined, reviewedAt: undefined, reviewedBy: undefined });
+  }
+  return unused;
+}
 
 // Earnings summary from payments and payouts
 async function earningsOf(id) {
@@ -70,6 +105,7 @@ async function reviewDocument(req, res) {
   if (!d) return res.status(404).json({ message: 'Document not found' });
   const { status, rejectReason, number, fileUrl } = req.body;
   if (number !== undefined) d.number = number;
+  const replaced = fileUrl !== undefined && fileUrl !== d.fileUrl ? d.fileUrl : null;
   if (fileUrl !== undefined) d.fileUrl = fileUrl;
   if (status) {
     if (!['pending', 'approved', 'rejected'].includes(status)) return res.status(400).json({ message: 'Invalid status' });
@@ -78,6 +114,7 @@ async function reviewDocument(req, res) {
     d.reviewedAt = new Date(); d.reviewedBy = req.admin.name;
   }
   await p.save();
+  await deleteFile(replaced);
   await audit(req, `DOCUMENT_${(status || 'EDIT').toUpperCase()}`, 'professionals', String(p._id), `${p.name}: ${d.docType}${rejectReason ? ' - ' + rejectReason : ''}`);
   res.json(p);
 }
@@ -88,6 +125,7 @@ async function removeDocument(req, res) {
   if (!d) return res.status(404).json({ message: 'Document not found' });
   d.deleteOne();
   await p.save();
+  await deleteFile(d.fileUrl);
   await audit(req, 'REMOVE_DOCUMENT', 'professionals', String(p._id), `${p.name}: ${d.docType}`);
   res.json(p);
 }

@@ -3,19 +3,10 @@ import { Undo2 } from 'lucide-react';
 import api, { errMsg } from '../api';
 import { useAuth } from '../auth/AuthContext';
 import ResourcePage from '../components/ResourcePage';
-import { Tabs, Modal, StatusBadge, Empty, fmtDate, money } from '../components/ui';
+import { Tabs, StatusBadge, Empty, fmtDate, money } from '../components/ui';
+import RefundModal from '../components/RefundModal';
 
 const STATUS = ['pending', 'success', 'failed', 'refunded', 'partially_refunded'];
-const payFields = [
-  { name: 'booking', label: 'Booking', type: 'lookup', lookup: 'bookings', hint: 'Customer, professional and amount fill in from the booking' },
-  { name: 'amount', label: 'Amount (₹)', type: 'number' },
-  { name: 'customer', label: 'Customer', type: 'lookup', lookup: 'customers' },
-  { name: 'professional', label: 'Professional', type: 'lookup', lookup: 'professionals' },
-  { name: 'gateway', label: 'Gateway', type: 'select', options: [['razorpay', 'Razorpay'], ['upi', 'UPI'], ['card', 'Card'], ['cash', 'Cash']] },
-  { name: 'gatewayRef', label: 'Gateway reference', type: 'text' },
-  { name: 'status', label: 'Status', type: 'select', options: STATUS.slice(0, 3).map((s) => [s, s]) },
-  { name: 'failureReason', label: 'Failure reason', type: 'text', showIf: (f) => f.status === 'failed' },
-];
 const payoutFields = [
   { name: 'professional', label: 'Professional', type: 'lookup', lookup: 'professionals', required: true },
   { name: 'amount', label: 'Amount (₹)', type: 'number', required: true },
@@ -23,23 +14,6 @@ const payoutFields = [
   { name: 'reference', label: 'Reference / UTR', type: 'text' },
   { name: 'note', label: 'Note', type: 'text', full: true },
 ];
-
-function RefundModal({ p, onClose, done }) {
-  const left = p.amount - p.refundAmount;
-  const [amount, setAmount] = useState(left);
-  const [reason, setReason] = useState('');
-  const [err, setErr] = useState('');
-  const go = async () => { try { await api.post(`/payments/${p._id}/refund`, { amount, reason }); done(); onClose(); } catch (e) { setErr(errMsg(e)); } };
-  return (
-    <Modal title={`Refund ${p.code}`} onClose={onClose}>
-      {err && <div className="error">{err}</div>}
-      <p className="muted" style={{ marginBottom: 10 }}>Paid {money(p.amount)} · already refunded {money(p.refundAmount)} · up to {money(left)} can be refunded.</p>
-      <div className="field"><label>Refund amount (₹)</label><input className="input" type="number" min="1" max={left} value={amount} onChange={(e) => setAmount(e.target.value)} /></div>
-      <div className="field"><label>Reason *</label><input className="input" value={reason} onChange={(e) => setReason(e.target.value)} autoFocus /></div>
-      <div className="modal-actions"><button className="btn ghost" onClick={onClose}>Cancel</button><button className="btn danger" onClick={go}>Refund</button></div>
-    </Modal>
-  );
-}
 
 function Ledger({ refreshKey }) {
   const [rows, setRows] = useState([]);
@@ -65,6 +39,7 @@ function Ledger({ refreshKey }) {
   );
 }
 
+// Payments here are history only: they are recorded from the booking (Bookings > view > Payment)
 export default function Payments() {
   const { can } = useAuth();
   const [tab, setTab] = useState('tx');
@@ -88,7 +63,7 @@ export default function Payments() {
       {tab === 'tx' && (
         <ResourcePage
           module="payments" endpoint="/payments" label="Payment" searchPlaceholder="Search code or gateway ref…" dateFilter
-          fields={payFields} defaults={{ gateway: 'razorpay', status: 'pending' }} refreshKey={key} onChange={bump}
+          fields={[]} canCreate={false} canEdit={false} canDelete={false} refreshKey={key} onChange={bump}
           filters={[
             { name: 'status', label: 'All status', options: STATUS.map((s) => [s, s.replace('_', ' ')]) },
             { name: 'gateway', label: 'All gateways', options: [['razorpay', 'Razorpay'], ['upi', 'UPI'], ['card', 'Card'], ['cash', 'Cash']] },

@@ -1,4 +1,5 @@
 const { Setting, Price } = require('../models/ops');
+const { current } = require('./tenant');
 
 // Each settings group: which permission module controls it + its defaults
 const GROUPS = {
@@ -17,7 +18,7 @@ const GROUPS = {
   app: {
     module: 'content',
     defaults: {
-      supportPhone: '95978 42418', supportEmail: 'pushpa.g@neuralarc.com', supportWhatsapp: '', supportHours: '9 AM - 6 PM',
+      supportPhone: '', supportEmail: '', supportWhatsapp: '', supportHours: '9 AM - 6 PM',
       androidLatest: '1.0.0', androidMin: '1.0.0', iosLatest: '1.0.0', iosMin: '1.0.0',
       forceUpdate: false, maintenanceMode: false,
     },
@@ -25,6 +26,8 @@ const GROUPS = {
 };
 
 async function getSettings(group) {
+  // settings belong to one company; in the all-companies view there is nothing to pick
+  if (!current()?.company) throw Object.assign(new Error('Select a company to view its settings'), { status: 400 });
   const row = await Setting.findOne({ key: group });
   return { ...GROUPS[group].defaults, ...(row?.value || {}) };
 }

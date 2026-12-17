@@ -38,7 +38,7 @@ export function Tabs({ tabs, value, onChange }) {
 export const fmtDate = (d) => (d ? new Date(d).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }) : '-');
 export const fmtDay = (d) => (d ? new Date(d).toLocaleDateString('en-IN', { dateStyle: 'medium' }) : '-');
 export const money = (n) => '₹' + Number(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 });
-export const ROLE_LABEL = { super_admin: 'Super Admin', operations: 'Operations', finance: 'Finance', support: 'Support' };
+export const ROLE_LABEL = { super_admin: 'Super Admin', company_admin: 'Company Admin', operations: 'Operations', finance: 'Finance', support: 'Support' };
 
 const COLORS = {
   active: 'green', approved: 'green', completed: 'green', success: 'green', resolved: 'green', visible: 'green', paid: 'green', accepted: 'green', sent: 'green',

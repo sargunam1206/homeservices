@@ -4,6 +4,9 @@ import { useAuth } from '../auth/AuthContext';
 import ResourcePage from '../components/ResourcePage';
 import LookupSelect from '../components/LookupSelect';
 import { Modal, StatusBadge, fmtDate, money } from '../components/ui';
+import { confirmBox, promptBox } from '../components/Dialog';
+import { FileLink } from '../components/FileUpload';
+import BookingPayments from '../components/BookingPayments';
 
 const STATUSES = ['pending', 'assigned', 'in_progress', 'completed', 'cancelled'];
 const NEXT = { pending: ['cancelled'], assigned: ['in_progress', 'cancelled'], in_progress: ['completed', 'cancelled'], completed: [], cancelled: [] };
@@ -11,7 +14,6 @@ const NEXT = { pending: ['cancelled'], assigned: ['in_progress', 'cancelled'], i
 const fields = [
   { name: 'customer', label: 'Customer', type: 'lookup', lookup: 'customers', required: true },
   { name: 'service', label: 'Service', type: 'lookup', lookup: 'services', required: true },
-  { name: 'professional', label: 'Assign professional (optional)', type: 'lookup', lookup: 'professionals', createOnly: true, lookupParams: () => ({ status: 'active' }), hint: 'Active professionals only. Reassign later from the booking view' },
   { name: 'scheduledAt', label: 'Scheduled for', type: 'datetime', required: true },
   { name: 'city', label: 'City', type: 'lookup', lookup: 'cities' },
   { name: 'zone', label: 'Zone', type: 'text' },
@@ -21,7 +23,7 @@ const fields = [
   { name: 'taxAmount', label: 'Tax (₹)', type: 'number' },
   { name: 'customerNote', label: 'Customer note', type: 'textarea' },
   { name: 'adminNote', label: 'Admin note', type: 'textarea' },
-  { name: 'media', label: 'Customer photos / videos (URLs, comma separated)', type: 'tags' },
+  { name: 'media', label: 'Customer photos / documents', type: 'files', purpose: 'attachment' },
   { name: 'rescheduleNote', label: 'Reschedule note', type: 'text', editOnly: true, hint: 'Saved in the timeline if you change the date' },
 ];
 
@@ -32,6 +34,7 @@ function BookingDetail({ id, onClose, reload }) {
   const [pro, setPro] = useState('');
   const [note, setNote] = useState('');
   const [force, setForce] = useState('');
+  const canPay = can('payments', 'create'), canPayEdit = can('payments', 'edit');
   const canEdit = can('bookings', 'edit');
   const load = () => api.get(`/bookings/${id}`).then((r) => setD(r.data));
   useEffect(() => { load(); }, [id]);
@@ -39,9 +42,9 @@ function BookingDetail({ id, onClose, reload }) {
 
   if (!d) return null;
   const b = d.booking;
-  const move = (status, isForce) => {
+  const move = async (status, isForce) => {
     let n = note;
-    if (status === 'cancelled' && !n) { n = prompt('Reason for cancelling?'); if (!n) return; }
+    if (status === 'cancelled' && !n) { n = await promptBox('Why is this booking being cancelled?', { title: 'Cancel booking', multiline: true, okText: 'Cancel booking', danger: true }); if (!n) return; }
     run(() => api.post(`/bookings/${id}/status`, { status, note: n, force: isForce }).then(() => setNote('')));
   };
 
@@ -62,10 +65,8 @@ function BookingDetail({ id, onClose, reload }) {
       {b.cancelReason && <div className="kv"><span>Cancelled because</span><span style={{ color: 'var(--danger)' }}>{b.cancelReason}</span></div>}
       {b.media?.length > 0 && (
         <>
-          <div className="section-title">Customer photos / videos</div>
-          <div className="row-flex">{b.media.map((u, i) => (
-            /\.(mp4|mov|webm)$/i.test(u) ? <video key={i} src={u} controls width={150} /> : <a key={i} href={u} target="_blank" rel="noreferrer"><img className="thumb" src={u} width={90} height={90} alt="" /></a>
-          ))}</div>
+          <div className="section-title">Customer photos / documents</div>
+          <div className="row-flex">{b.media.map((u, i) => <FileLink key={i} url={u} label={`File ${i + 1}`} />)}</div>
         </>
       )}
 
@@ -91,7 +92,7 @@ function BookingDetail({ id, onClose, reload }) {
             <select className="input" style={{ maxWidth: 160 }} value={force} onChange={(e) => setForce(e.target.value)}>
               <option value="">Any status…</option>{STATUSES.filter((s) => s !== b.status).map((s) => <option key={s} value={s}>{s.replace('_', ' ')}</option>)}
             </select>
-            <button className="btn ghost sm" disabled={!force} onClick={() => { if (confirm(`Force this booking to "${force}"? It is recorded in the timeline.`)) move(force, true); }}>Apply override</button>
+            <button className="btn ghost sm" disabled={!force} onClick={async () => { if (await confirmBox(`Force this booking to "${force}"? It is recorded in the timeline.`, { title: 'Override status', okText: 'Apply override' })) move(force, true); }}>Apply override</button>
           </div>
         </>
       )}
@@ -103,12 +104,8 @@ function BookingDetail({ id, onClose, reload }) {
         ))}
       </div>
 
-      {d.payments.length > 0 && (
-        <>
-          <div className="section-title">Payments</div>
-          {d.payments.map((p) => <div key={p._id} className="row-flex" style={{ justifyContent: 'space-between' }}><span>{p.code} · {p.gateway}</span><span>{money(p.amount)} <StatusBadge status={p.status} /></span></div>)}
-        </>
-      )}
+      <BookingPayments booking={b} payments={d.payments} bookingId={id} canRecord={canPay} canEdit={canPayEdit} run={run} />
+
       <div className="modal-actions"><button className="btn ghost" onClick={onClose}>Close</button></div>
     </Modal>
   );

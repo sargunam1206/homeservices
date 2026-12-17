@@ -5,6 +5,8 @@ import { useAuth } from '../auth/AuthContext';
 import ResourcePage from '../components/ResourcePage';
 import LookupSelect from '../components/LookupSelect';
 import { Modal, Badge, StatusBadge, fmtDate, money } from '../components/ui';
+import { promptBox, confirmBox } from '../components/Dialog';
+import { FileLink } from '../components/FileUpload';
 
 const fields = [
   { name: 'customer', label: 'Customer', type: 'lookup', lookup: 'customers', required: true },
@@ -12,7 +14,7 @@ const fields = [
   { name: 'title', label: 'Title', type: 'text', required: true, full: true },
   { name: 'description', label: 'Requirement details', type: 'textarea' },
   { name: 'city', label: 'City', type: 'lookup', lookup: 'cities' },
-  { name: 'media', label: 'Photos / videos (URLs, comma separated)', type: 'tags' },
+  { name: 'media', label: 'Photos / documents', type: 'files', purpose: 'attachment' },
   { name: 'adminNote', label: 'Admin note', type: 'textarea' },
 ];
 
@@ -40,7 +42,7 @@ function EnquiryDetail({ id, onClose, reload }) {
       <div className="kv" style={{ marginTop: 8 }}><span>Customer</span><span>{e.customer?.name} · {e.customer?.phone}</span></div>
       {e.description && <div className="kv"><span>Details</span><span>{e.description}</span></div>}
       {e.closeReason && <div className="kv"><span>Closed because</span><span>{e.closeReason}</span></div>}
-      {e.media?.length > 0 && <div className="row-flex">{e.media.map((u, i) => <a key={i} href={u} target="_blank" rel="noreferrer" className="link">media {i + 1}</a>)}</div>}
+      {e.media?.length > 0 && <div className="row-flex">{e.media.map((u, i) => <FileLink key={i} url={u} label={`File ${i + 1}`} />)}</div>}
       {e.status === 'open' && e.quotes.length === 0 && <div className="error" style={{ marginTop: 10 }}>No professional has responded yet. Add a quote on a professional's behalf below, or close the enquiry.</div>}
 
       <div className="section-title">Quotes ({e.quotes.length})</div>
@@ -58,9 +60,9 @@ function EnquiryDetail({ id, onClose, reload }) {
               {q.customerStatus !== 'approved' && <button className="btn sm" onClick={() => qp(q._id, { customerStatus: 'approved' })}>Customer approved</button>}
               {q.customerStatus !== 'rejected' && <button className="btn ghost sm" onClick={() => qp(q._id, { customerStatus: 'rejected' })}>Customer rejected</button>}
               {q.customerStatus !== 'pending' && <button className="btn ghost sm" onClick={() => qp(q._id, { customerStatus: 'pending' })}>Reset</button>}
-              <button className="btn ghost sm" onClick={() => qp(q._id, q.flagged ? { flagged: false } : { flagged: true, flagReason: prompt('Why is this quote unusual?') || 'Flagged by admin' })}>{q.flagged ? 'Unflag' : 'Flag'}</button>
-              <button className="btn ghost sm" onClick={() => { const a = prompt('New amount (₹)', q.amount); if (a !== null) qp(q._id, { amount: a }); }}>Edit amount</button>
-              {can('quotations', 'delete') && <button className="btn danger sm" onClick={() => confirm('Remove this quote?') && run(() => api.delete(`/enquiries/${id}/quotes/${q._id}`))}>Remove</button>}
+              <button className="btn ghost sm" onClick={async () => { if (q.flagged) return qp(q._id, { flagged: false }); const r = await promptBox('Why is this quote unusual?', { title: 'Flag quote', required: false, okText: 'Flag' }); if (r !== null) qp(q._id, { flagged: true, flagReason: r || 'Flagged by admin' }); }}>{q.flagged ? 'Unflag' : 'Flag'}</button>
+              <button className="btn ghost sm" onClick={async () => { const a = await promptBox('New quote amount (₹)', { title: 'Edit amount', type: 'number', defaultValue: q.amount }); if (a !== null) qp(q._id, { amount: a }); }}>Edit amount</button>
+              {can('quotations', 'delete') && <button className="btn danger sm" onClick={async () => (await confirmBox('Remove this quote?', { title: 'Remove quote', okText: 'Remove', danger: true })) && run(() => api.delete(`/enquiries/${id}/quotes/${q._id}`))}>Remove</button>}
             </div>
           )}
         </div>
@@ -79,7 +81,7 @@ function EnquiryDetail({ id, onClose, reload }) {
         </>
       )}
       <div className="modal-actions">
-        {canEdit && open && <button className="btn danger" onClick={() => { const r = prompt('Reason for closing this enquiry?'); if (r) run(() => api.post(`/enquiries/${id}/status`, { status: 'closed', reason: r })); }}>Close enquiry</button>}
+        {canEdit && open && <button className="btn danger" onClick={async () => { const r = await promptBox('Why is this enquiry being closed?', { title: 'Close enquiry', multiline: true, okText: 'Close enquiry', danger: true }); if (r) run(() => api.post(`/enquiries/${id}/status`, { status: 'closed', reason: r })); }}>Close enquiry</button>}
         {canEdit && !open && <button className="btn" onClick={() => run(() => api.post(`/enquiries/${id}/status`, { status: 'open' }))}>Reopen</button>}
         <button className="btn ghost" onClick={onClose}>Close window</button>
       </div>

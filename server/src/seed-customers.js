@@ -1,6 +1,8 @@
 require('dotenv').config();
 const mongoose = require('mongoose');
 const Customer = require('./models/Customer');
+const { runAs } = require('./lib/tenant');
+const setupCompany = require('./lib/setupCompany');
 
 const names = ['Arun Kumar', 'Priya Nair', 'Karthik R', 'Divya S', 'Mohamed Ali', 'Lakshmi P', 'Suresh B', 'Anitha M',
   'Vignesh T', 'Meena K', 'Rajesh G', 'Kavya L', 'Dinesh V', 'Swathi R', 'Balaji N', 'Nithya A', 'Harish C',
@@ -11,8 +13,7 @@ const places = [
   ['Coimbatore', '641035', 'Saravanampatti'], ['Tiruppur', '641601', 'Avinashi Road'],
 ];
 
-(async () => {
-  await mongoose.connect(process.env.MONGO_URI);
+const seed = async () => {
   let n = 0;
   for (let i = 0; i < names.length; i++) {
     const phone = `98${String(40000000 + i * 137).padStart(8, '0')}`;
@@ -32,5 +33,11 @@ const places = [
     n++;
   }
   console.log('Customers created:', n);
+};
+
+(async () => {
+  await mongoose.connect(process.env.MONGO_URI);
+  const company = await setupCompany(process.argv[2]);
+  await runAs(company._id, seed);
   await mongoose.disconnect();
 })();

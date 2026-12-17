@@ -2,7 +2,7 @@ const { audit } = require('../middleware/auth');
 
 const esc = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const strip = (b) => {
-  const { _id, __v, createdAt, updatedAt, ...rest } = b || {};
+  const { _id, __v, createdAt, updatedAt, company, ...rest } = b || {};
   return rest;
 };
 

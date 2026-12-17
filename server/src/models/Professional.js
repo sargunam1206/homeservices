@@ -1,10 +1,12 @@
 const mongoose = require('mongoose');
 const { Schema } = mongoose;
+const { tenantModel } = require('../lib/tenant');
 
 const documentSchema = new Schema({
-  docType: { type: String, enum: ['id_proof', 'address_proof', 'skill_certificate', 'photo', 'other'], required: true },
+  docType: { type: String, enum: ['aadhaar', 'pan', 'voter_id', 'driving_licence', 'passport', 'id_proof', 'address_proof', 'skill_certificate', 'photo', 'other'], required: true },
   number: String,
-  fileUrl: String,
+  // an uploaded file or a web link; anything else (e.g. javascript:) is refused
+  fileUrl: { type: String, match: [/^(\/api\/files\/[a-f0-9]{24}|https?:\/\/\S+)?$/i, 'Upload a file or enter a web link'] },
   status: { type: String, enum: ['pending', 'approved', 'rejected'], default: 'pending' },
   rejectReason: String,
   reviewedAt: Date,
@@ -13,7 +15,7 @@ const documentSchema = new Schema({
 
 const professionalSchema = new Schema({
   name: { type: String, required: true, trim: true },
-  phone: { type: String, required: true, unique: true, trim: true },
+  phone: { type: String, required: true, companyUnique: true, trim: true },
   email: { type: String, lowercase: true, trim: true },
   city: { type: String, trim: true },
   address: String,
@@ -31,4 +33,4 @@ const professionalSchema = new Schema({
   rating: { avg: { type: Number, default: 0 }, count: { type: Number, default: 0 } },
 }, { timestamps: true });
 
-module.exports = mongoose.model('Professional', professionalSchema);
+module.exports = tenantModel('Professional', professionalSchema);

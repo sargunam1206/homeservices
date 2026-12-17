@@ -6,3 +6,4 @@ dist/
 corecraft-data.json
 .qodo/
 *.log
+backup/

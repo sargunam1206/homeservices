@@ -21,7 +21,7 @@ export default function AuditLog() {
             {data.items.map((l) => (
               <tr key={l._id}>
                 <td>{fmtDate(l.createdAt)}</td>
-                <td><b>{l.adminName}</b><br /><small style={{ color: 'var(--muted)' }}>{ROLE_LABEL[l.role]}</small></td>
+                <td><b>{l.adminName}</b><br /><small style={{ color: 'var(--muted)' }}>{ROLE_LABEL[l.role] || l.role}</small></td>
                 <td><Badge color="orange">{l.action}</Badge></td>
                 <td>{l.module}</td>
                 <td>{l.details}</td>

@@ -20,13 +20,15 @@ const Reviews = lazy(() => import('./pages/Reviews'));
 const Notifications = lazy(() => import('./pages/Notifications'));
 const Content = lazy(() => import('./pages/Content'));
 const AdminUsers = lazy(() => import('./pages/AdminUsers'));
+const Roles = lazy(() => import('./pages/Roles'));
 const AuditLog = lazy(() => import('./pages/AuditLog'));
+const Companies = lazy(() => import('./pages/Companies'));
 
 const PAGES = {
   '/': Dashboard, '/customers': Customers, '/professionals': Professionals, '/categories': Categories,
   '/service-areas': ServiceAreas, '/pricing': Pricing, '/bookings': Bookings, '/quotations': Quotations,
   '/payments': Payments, '/complaints': Complaints, '/reports': Reports, '/matching': Matching,
-  '/reviews': Reviews, '/notifications': Notifications, '/content': Content, '/admins': AdminUsers, '/audit-log': AuditLog,
+  '/reviews': Reviews, '/notifications': Notifications, '/content': Content, '/admins': AdminUsers, '/roles': Roles, '/audit-log': AuditLog, '/companies': Companies,
 };
 
 function Protected({ children }) {

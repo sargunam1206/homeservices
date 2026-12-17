@@ -4,6 +4,7 @@ import api, { errMsg } from '../api';
 import { useAuth } from '../auth/AuthContext';
 import ResourcePage from '../components/ResourcePage';
 import { Modal, Badge, StatusBadge, fmtDate } from '../components/ui';
+import { promptBox, alertBox } from '../components/Dialog';
 
 const fields = [
   { name: 'name', label: 'Name', type: 'text', required: true },
@@ -18,10 +19,10 @@ const fields = [
 async function changeStatus(c, status, reload) {
   let reason;
   if (status === 'blocked') {
-    reason = prompt(`Reason for blocking ${c.name}?`);
+    reason = await promptBox(`Why is ${c.name} being blocked?`, { title: 'Block customer', multiline: true, okText: 'Block', danger: true });
     if (!reason) return;
   }
-  try { await api.patch(`/customers/${c._id}/status`, { status, reason }); reload(); } catch (e) { alert(errMsg(e)); }
+  try { await api.patch(`/customers/${c._id}/status`, { status, reason }); reload(); } catch (e) { alertBox(errMsg(e), { title: 'Could not update' }); }
 }
 
 function CustomerDetail({ id, onClose, reload }) {

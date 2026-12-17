@@ -1,10 +1,11 @@
 const mongoose = require('mongoose');
 const { Schema } = mongoose;
+const { tenantModel } = require('../lib/tenant');
 const ref = (name) => ({ type: Schema.Types.ObjectId, ref: name });
 
-const Setting = mongoose.model('Setting', new Schema({ key: { type: String, unique: true }, value: Schema.Types.Mixed }));
+const Setting = tenantModel('Setting', new Schema({ key: { type: String, companyUnique: true }, value: Schema.Types.Mixed }));
 
-const Price = mongoose.model('Price', new Schema({
+const Price = tenantModel('Price', new Schema({
   service: { ...ref('Service'), required: true },
   city: { type: String, default: '', trim: true },   // '' = all cities
   zone: { type: String, default: '', trim: true },   // '' = whole city
@@ -13,14 +14,14 @@ const Price = mongoose.model('Price', new Schema({
   taxPercent: { type: Number, min: 0, max: 100 },    // empty = default tax from settings
   isActive: { type: Boolean, default: true },
 }, { timestamps: true }));
-Price.schema.index({ service: 1, city: 1, zone: 1 }, { unique: true });
+Price.schema.index({ company: 1, service: 1, city: 1, zone: 1 }, { unique: true });
 
 const timelineSchema = new Schema({
   status: String, note: String, byName: String, at: { type: Date, default: Date.now },
 }, { _id: false });
 
-const Booking = mongoose.model('Booking', new Schema({
-  code: { type: String, unique: true },
+const Booking = tenantModel('Booking', new Schema({
+  code: { type: String, companyUnique: true },
   customer: { ...ref('Customer'), required: true },
   professional: ref('Professional'),
   service: { ...ref('Service'), required: true },
@@ -52,8 +53,8 @@ const quoteSchema = new Schema({
   createdAt: { type: Date, default: Date.now },
 });
 
-const Enquiry = mongoose.model('Enquiry', new Schema({
-  code: { type: String, unique: true },
+const Enquiry = tenantModel('Enquiry', new Schema({
+  code: { type: String, companyUnique: true },
   customer: { ...ref('Customer'), required: true },
   service: { ...ref('Service'), required: true },
   title: { type: String, required: true },
@@ -66,8 +67,8 @@ const Enquiry = mongoose.model('Enquiry', new Schema({
   closeReason: String,
 }, { timestamps: true }));
 
-const Payment = mongoose.model('Payment', new Schema({
-  code: { type: String, unique: true },
+const Payment = tenantModel('Payment', new Schema({
+  code: { type: String, companyUnique: true },
   booking: ref('Booking'),
   customer: ref('Customer'),
   professional: ref('Professional'),
@@ -83,7 +84,7 @@ const Payment = mongoose.model('Payment', new Schema({
   paidAt: Date,
 }, { timestamps: true }));
 
-const Payout = mongoose.model('Payout', new Schema({
+const Payout = tenantModel('Payout', new Schema({
   professional: { ...ref('Professional'), required: true },
   amount: { type: Number, required: true, min: 1 },
   method: { type: String, enum: ['bank', 'upi', 'cash'], default: 'bank' },
@@ -92,8 +93,8 @@ const Payout = mongoose.model('Payout', new Schema({
   paidAt: { type: Date, default: Date.now },
 }, { timestamps: true }));
 
-const Complaint = mongoose.model('Complaint', new Schema({
-  code: { type: String, unique: true },
+const Complaint = tenantModel('Complaint', new Schema({
+  code: { type: String, companyUnique: true },
   customer: { ...ref('Customer'), required: true },
   booking: ref('Booking'),
   professional: ref('Professional'),
@@ -108,7 +109,7 @@ const Complaint = mongoose.model('Complaint', new Schema({
   notes: [{ text: String, internal: { type: Boolean, default: true }, byName: String, at: { type: Date, default: Date.now } }],
 }, { timestamps: true }));
 
-const Review = mongoose.model('Review', new Schema({
+const Review = tenantModel('Review', new Schema({
   booking: ref('Booking'),
   customer: { ...ref('Customer'), required: true },
   professional: { ...ref('Professional'), required: true },
@@ -118,7 +119,7 @@ const Review = mongoose.model('Review', new Schema({
   hideReason: String,
 }, { timestamps: true }));
 
-const Template = mongoose.model('Template', new Schema({
+const Template = tenantModel('Template', new Schema({
   name: { type: String, required: true, trim: true },
   event: { type: String, trim: true },     // e.g. booking_confirmed
   channel: { type: String, enum: ['push', 'sms', 'email'], default: 'push' },
@@ -128,7 +129,7 @@ const Template = mongoose.model('Template', new Schema({
 }, { timestamps: true }));
 
 // A broadcast doubles as the delivery log
-const Broadcast = mongoose.model('Broadcast', new Schema({
+const Broadcast = tenantModel('Broadcast', new Schema({
   title: { type: String, required: true },
   body: { type: String, required: true },
   channel: { type: String, enum: ['push', 'sms', 'email'], default: 'push' },
@@ -141,7 +142,7 @@ const Broadcast = mongoose.model('Broadcast', new Schema({
   sentBy: String,
 }, { timestamps: true }));
 
-const Banner = mongoose.model('Banner', new Schema({
+const Banner = tenantModel('Banner', new Schema({
   title: { type: String, required: true },
   imageUrl: String,
   link: String,
@@ -149,15 +150,15 @@ const Banner = mongoose.model('Banner', new Schema({
   isActive: { type: Boolean, default: true },
 }, { timestamps: true }));
 
-const Faq = mongoose.model('Faq', new Schema({
+const Faq = tenantModel('Faq', new Schema({
   question: { type: String, required: true },
   answer: { type: String, required: true },
   order: { type: Number, default: 0 },
   isActive: { type: Boolean, default: true },
 }, { timestamps: true }));
 
-const ContentPage = mongoose.model('ContentPage', new Schema({
-  key: { type: String, required: true, unique: true, trim: true },  // terms, privacy, cancellation_policy...
+const ContentPage = tenantModel('ContentPage', new Schema({
+  key: { type: String, required: true, companyUnique: true, trim: true },  // terms, privacy, cancellation_policy...
   title: { type: String, required: true },
   body: { type: String, default: '' },
   isActive: { type: Boolean, default: true },

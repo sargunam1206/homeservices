@@ -1,7 +1,11 @@
-const router = require('express').Router();
-const { protect, authorize } = require('../middleware/auth');
+const express = require('express');
+const router = express.Router();
+const files = require('../controllers/fileController');
+const { protect, authorize, needCompany } = require('../middleware/auth');
+const companies = require('../controllers/companyController');
 const auth = require('../controllers/authController');
 const admins = require('../controllers/adminController');
+const roles = require('../controllers/roleController');
 const customerStatus = require('../controllers/customerController');
 const cat = require('../controllers/catalogController');
 const pros = require('../controllers/professionalController');
@@ -14,7 +18,7 @@ const rep = require('../controllers/reportController');
 
 // Wrap async handlers so errors reach the error middleware
 const w = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
-const guard = (module, action) => [protect, authorize(module, action)];
+const guard = (module, action) => [protect, authorize(module, action), ...(module === 'companies' ? [] : [needCompany])];
 
 // Standard REST routes for a CRUD controller
 function mount(path, module, c) {
@@ -27,6 +31,10 @@ function mount(path, module, c) {
 
 router.get('/health', (req, res) => res.json({ ok: true }));
 
+// Uploaded files (the body is the file itself)
+router.post('/files', express.raw({ type: () => true, limit: '5mb' }), protect, w(files.upload));
+router.get('/files/:id', w(files.servePublic), protect, w(files.servePrivate));
+
 // Auth
 router.post('/auth/login', w(auth.login));
 router.get('/auth/me', protect, auth.me);
@@ -38,13 +46,20 @@ router.get('/admins', ...guard('admins', 'view'), w(admins.list));
 router.post('/admins', ...guard('admins', 'create'), w(admins.create));
 router.put('/admins/:id', ...guard('admins', 'edit'), w(admins.update));
 router.delete('/admins/:id', ...guard('admins', 'delete'), w(admins.remove));
-router.get('/roles', ...guard('admins', 'view'), admins.roles);
+router.get('/roles', ...guard('admins', 'view'), w(roles.list));
+router.post('/roles', protect, needCompany, roles.ownerOnly, w(roles.create));
+router.put('/roles/:key', protect, needCompany, roles.ownerOnly, w(roles.update));
+router.delete('/roles/:key', protect, needCompany, roles.ownerOnly, w(roles.remove));
+router.get('/modules', ...guard('companies', 'view'), roles.catalog);
 router.get('/audit-logs', ...guard('admins', 'view'), w(admins.auditLogs));
 
 // Shared helpers
 router.get('/lookup/:name', protect, w(misc.lookup));
 router.get('/settings/:group', protect, w(misc.settings.get));
-router.put('/settings/:group', protect, w(misc.settings.put));
+router.put('/settings/:group', protect, needCompany, w(misc.settings.put));
+
+// Companies (super admin only)
+mount('/companies', 'companies', companies);
 
 // Dashboard and reports
 router.get('/dashboard', ...guard('dashboard', 'view'), w(rep.dashboard));

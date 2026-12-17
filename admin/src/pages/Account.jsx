@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import api, { errMsg } from '../api';
 import { useAuth } from '../auth/AuthContext';
-import { Badge, ROLE_LABEL } from '../components/ui';
+import { Badge } from '../components/ui';
 import { MODULE_LABEL } from '../moduleLabels';
 
 export function Profile() {
@@ -21,7 +21,7 @@ export function Profile() {
         <div className="field"><label>Name</label><input className="input" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} required /></div>
         <div className="field"><label>Email</label><input className="input" value={admin.email} disabled /></div>
         <div className="field"><label>Phone</label><input className="input" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} /></div>
-        <div className="field"><label>Role</label><div><Badge color="orange">{ROLE_LABEL[admin.role]}</Badge></div></div>
+        <div className="field"><label>Role</label><div><Badge color="orange">{admin.roleName}</Badge></div></div>
         <button className="btn orange">Save changes</button>
       </form>
       <div className="card">
